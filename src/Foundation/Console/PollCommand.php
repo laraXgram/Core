@@ -199,7 +199,12 @@ class PollCommand extends Command
         $wait = $this->hasRunningProcesses() || $this->queue !== [] ? 0.02 : 0.5;
 
         if ($active > 0) {
-            curl_multi_select($this->multi, $wait);
+            // Handle what woke the wait at once, so a finished request is read in this tick, not after the next wait.
+            if (curl_multi_select($this->multi, $wait) > 0) {
+                do {
+                    $status = curl_multi_exec($this->multi, $active);
+                } while ($status === CURLM_CALL_MULTI_PERFORM);
+            }
         } else {
             usleep((int) ($wait * 1_000_000));
         }
