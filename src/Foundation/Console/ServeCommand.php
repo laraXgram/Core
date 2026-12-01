@@ -215,25 +215,48 @@ class ServeCommand extends Command
     }
 
     /**
-     * Start polling bot updates next to the server, when asked to.
+     * Start receiving bot updates next to the server, with long polling or
+     * over a WebSocket subscription, when asked to.
      *
      * @param bool $hasEnvironment
      * @return void
      */
     protected function startPoller($hasEnvironment)
     {
-        if (!$this->option('polling')) {
+        $mode = $this->updatesMode();
+
+        if ($mode === 'webhook') {
             return;
         }
 
         $this->poller = new Process([
             php_binary(),
             $this->laragram->basePath('laragram'),
-            'poll',
+            $mode === 'websocket' ? 'websocket' : 'poll',
             $this->output->isDecorated() ? '--ansi' : '--no-ansi',
         ], $this->laragram->basePath(), $this->environmentVariables($hasEnvironment)->all(), null, null);
 
         $this->poller->start(fn($type, $buffer) => $this->output->write($buffer));
+    }
+
+    /**
+     * How the bot receives its updates: the --polling or --websocket option, or API_MODE.
+     *
+     * @return string "webhook", "polling" or "websocket"
+     */
+    protected function updatesMode()
+    {
+        if ($this->option('websocket') || $this->option('ws')) {
+            return 'websocket';
+        }
+
+        if ($this->option('polling')) {
+            return 'polling';
+        }
+
+        $mode = strtolower((string) config('bot.api_server.mode', 'webhook'));
+
+        return in_array($mode, ['polling', 'websocket'], true) ? $mode : 'webhook';
     }
 
     /**
@@ -511,6 +534,8 @@ class ServeCommand extends Command
             ['tries', null, InputOption::VALUE_OPTIONAL, 'The max number of ports to attempt to serve from', 10],
             ['no-reload', null, InputOption::VALUE_NONE, 'Do not reload the development server on .env file changes'],
             ['polling', null, InputOption::VALUE_NONE, 'Also receive bot updates with long polling instead of a webhook'],
+            ['websocket', null, InputOption::VALUE_NONE, 'Also receive bot updates over a WebSocket subscription of the LaraGram API Server'],
+            ['ws', null, InputOption::VALUE_NONE, 'Same as --websocket'],
         ];
     }
 }

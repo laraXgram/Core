@@ -644,7 +644,7 @@ class PollCommand extends Command
         }
 
         if (! $this->option('delete-webhook')) {
-            $this->components->error("The [{$connection}] connection has a webhook ({$url}). Run [php laragram webhook:delete --connection={$connection}] or poll with --delete-webhook.");
+            $this->components->error("The [{$connection}] connection has a webhook ({$url}). Run [php laragram webhook:delete --connection={$connection}] or start with --delete-webhook.");
 
             return false;
         }
