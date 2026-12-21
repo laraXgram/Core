@@ -6,10 +6,10 @@ use BackedEnum;
 use Closure;
 use LaraGram\Container\Container;
 use LaraGram\Listening\Matching\MethodValidator;
+use LaraGram\Listening\Middleware\Breadcrumb as BreadcrumbMiddleware;
 use LaraGram\Listening\Matching\StepValidator;
 use LaraGram\Request\Exceptions\RequestResponseException;
 use LaraGram\Listening\Contracts\ProvidesListenContext;
-use LaraGram\Request\Request;
 use LaraGram\Listening\Contracts\CallableDispatcher;
 use LaraGram\Listening\Contracts\ControllerDispatcher as ControllerDispatcherContract;
 use LaraGram\Listening\Controllers\HasMiddleware;
@@ -241,9 +241,7 @@ class Listen
     {
         $this->container = $this->container ?: new Container;
 
-        if (isset($this->action['connection'])){
-            app('request')->connection($this->action['connection']);
-        }
+        [$request, $previous] = $this->bindActionConnection();
 
         try {
             if ($this->isControllerAction()) {
@@ -253,7 +251,38 @@ class Listen
             return $this->runCallable();
         } catch (RequestResponseException $e) {
             return $e->getResponse();
+        } finally {
+            $request?->useConnection($previous);
         }
+    }
+
+    /**
+     * Bind the listen's explicit connection to the request while its action runs.
+     *
+     * Returns the rebound request and its previous connection, or a null request
+     * when the listen does not pin a connection ('auto' keeps the update's own).
+     *
+     * @return array{0: \LaraGram\Request\Request|null, 1: string|null}
+     */
+    protected function bindActionConnection()
+    {
+        $connection = $this->action['connection'] ?? null;
+
+        if (blank($connection) || $connection === 'auto') {
+            return [null, null];
+        }
+
+        $request = app('request');
+
+        if (! method_exists($request, 'useConnection')) {
+            return [null, null];
+        }
+
+        $previous = $request->getBoundConnection();
+
+        $request->useConnection($connection);
+
+        return [$request, $previous];
     }
 
     /**
@@ -1198,6 +1227,30 @@ class Listen
     public function step($key)
     {
         return $this->middleware(['step:'.$key]);
+    }
+
+    /**
+     * Record the listen as a step of the user's navigation trail.
+     *
+     * @param  string|null  $name  The name to go back to it by (the listen name by default).
+     * @param  string|null  $title  The text it is shown with in the trail (its name by default).
+     * @return $this
+     */
+    public function breadcrumb(?string $name = null, ?string $title = null)
+    {
+        $this->action['breadcrumb'] = ['name' => $name, 'title' => $title];
+
+        return $this->middleware([BreadcrumbMiddleware::class]);
+    }
+
+    /**
+     * Keep the listen out of the user's navigation trail.
+     *
+     * @return $this
+     */
+    public function withoutBreadcrumb()
+    {
+        return $this->withoutMiddleware(BreadcrumbMiddleware::class);
     }
 
     /**

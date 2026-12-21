@@ -4,6 +4,7 @@ namespace LaraGram\Foundation\Configuration;
 
 use Closure;
 use LaraGram\Cookie\Middleware\EncryptCookies;
+use LaraGram\Foundation\Bot\Middleware\IgnoreDuplicateUpdates;
 use LaraGram\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use LaraGram\Foundation\Http\Middleware\PreventRequestForgery;
 use LaraGram\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
@@ -120,6 +121,20 @@ class Middleware
      * @var bool
      */
     protected $authenticatedSessions = false;
+
+    /**
+     * Indicates if every update should be handled only once.
+     *
+     * @var bool
+     */
+    protected $deduplicateUpdates = false;
+
+    /**
+     * Indicates if every bot listen is a step of the user's navigation trail.
+     *
+     * @var bool
+     */
+    protected $trackNavigation = false;
 
     /**
      * The custom middleware aliases.
@@ -455,7 +470,7 @@ class Middleware
     public function getGlobalMiddleware()
     {
         $middleware = $this->global ?: array_values(array_filter([
-
+            $this->deduplicateUpdates ? IgnoreDuplicateUpdates::class : null,
         ]));
 
         $middleware = array_map(function ($middleware) {
@@ -479,9 +494,9 @@ class Middleware
     {
         $middleware = [
             'bot' => array_values(array_filter([
-                \LaraGram\Foundation\Bot\Middleware\HandleMultiBotUpdate::class,
                 \LaraGram\Foundation\Bot\Middleware\InvokeDeferredCallbacks::class,
                 \LaraGram\Listening\Middleware\SubstituteBindings::class,
+                $this->trackNavigation ? \LaraGram\Listening\Middleware\Breadcrumb::class : null,
             ])),
 
             'web' => array_values(array_filter([
@@ -635,6 +650,34 @@ class Middleware
     }
 
     /**
+     * Handle every bot update only once, skipping the ones Telegram delivers again.
+     *
+     * @param  string|null  $store  The cache store the update ids are claimed in.
+     * @param  int  $ttl  The number of seconds an update id stays claimed.
+     * @return $this
+     */
+    public function deduplicateUpdates(?string $store = null, int $ttl = 86400)
+    {
+        IgnoreDuplicateUpdates::using($store, $ttl);
+
+        $this->deduplicateUpdates = true;
+
+        return $this;
+    }
+
+    /**
+     * Record every bot listen as a step of the user's navigation trail.
+     *
+     * @return $this
+     */
+    public function trackNavigation()
+    {
+        $this->trackNavigation = true;
+
+        return $this;
+    }
+
+    /**
      * Indicate that the trusted host middleware should be enabled.
      *
      * @param  array<int, string>|(callable(): array<int, string>)|null  $at
@@ -647,6 +690,53 @@ class Middleware
 
         if (! is_null($at)) {
             TrustHosts::at($at, $subdomains);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Configure where guests are redirected by the "auth" middleware.
+     *
+     * @param  callable|string  $redirect
+     * @return $this
+     */
+    public function redirectGuestsTo(callable|string $redirect)
+    {
+        return $this->redirectTo(guests: $redirect);
+    }
+
+    /**
+     * Configure where users are redirected by the "guest" middleware.
+     *
+     * @param  callable|string  $redirect
+     * @return $this
+     */
+    public function redirectUsersTo(callable|string $redirect)
+    {
+        return $this->redirectTo(users: $redirect);
+    }
+
+    /**
+     * Configure where users are redirected by the authentication and guest middleware.
+     *
+     * @param  callable|string|null  $guests
+     * @param  callable|string|null  $users
+     * @return $this
+     */
+    public function redirectTo(callable|string|null $guests = null, callable|string|null $users = null)
+    {
+        $guests = is_string($guests) ? fn () => $guests : $guests;
+        $users = is_string($users) ? fn () => $users : $users;
+
+        if ($guests) {
+            \LaraGram\Auth\Middleware\Authenticate::redirectUsing($guests);
+            \LaraGram\Session\Middleware\AuthenticateSession::redirectUsing($guests);
+            \LaraGram\Auth\AuthenticationException::redirectUsing($guests);
+        }
+
+        if ($users) {
+            \LaraGram\Auth\Middleware\RedirectIfAuthenticated::redirectUsing($users);
         }
 
         return $this;
@@ -758,6 +848,11 @@ class Middleware
     {
         $aliases = [
             'auth.session' => \LaraGram\Session\Middleware\AuthenticateSession::class,
+            'route.auth' => \LaraGram\Auth\Middleware\Authenticate::class,
+            'route.auth.basic' => \LaraGram\Auth\Middleware\AuthenticateWithBasicAuth::class,
+            'route.guest' => \LaraGram\Auth\Middleware\RedirectIfAuthenticated::class,
+            'route.password.confirm' => \LaraGram\Auth\Middleware\RequirePassword::class,
+            'route.verified' => \LaraGram\Auth\Middleware\EnsureEmailIsVerified::class,
             'cache.headers' => \LaraGram\Http\Middleware\SetCacheHeaders::class,
             'precognitive' => \LaraGram\Foundation\Http\Middleware\HandlePrecognitiveRequests::class,
             'signed' => \LaraGram\Routing\Middleware\ValidateSignature::class,
@@ -766,6 +861,7 @@ class Middleware
                 : \LaraGram\Routing\Middleware\ThrottleRequests::class,
 
             'can' => \LaraGram\Auth\Middleware\Authorize::class,
+            'breadcrumb' => \LaraGram\Listening\Middleware\Breadcrumb::class,
             'reply' => \LaraGram\Listening\Middleware\Reply::class,
             'scope' => \LaraGram\Listening\Middleware\Scope::class,
             'step' => \LaraGram\Listening\Middleware\Step::class,

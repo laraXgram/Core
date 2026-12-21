@@ -12,6 +12,7 @@ use LaraGram\Foundation\Http\Events\RequestHandled;
 use LaraGram\Routing\Pipeline;
 use LaraGram\Routing\Router;
 use LaraGram\Support\Tempora;
+use LaraGram\Support\Facades\Facade;
 use LaraGram\Support\Facades\HttpRequest;
 use LaraGram\Support\InteractsWithTime;
 use InvalidArgumentException;
@@ -174,6 +175,8 @@ class Kernel implements KernelContract
         }
 
         $this->app->instance('redirect', $this->app['http.redirect']);
+
+        Facade::clearResolvedInstance('redirect');
 
         return (new Pipeline($this->app))
             ->send($request)
@@ -532,7 +535,16 @@ class Kernel implements KernelContract
             $this->router->middlewareGroup($key, $middleware);
         }
 
-        foreach (array_merge($this->routeMiddleware, $this->middlewareAliases) as $key => $middleware) {
+        $aliases = array_merge($this->routeMiddleware, $this->middlewareAliases);
+
+        // Aliases are shared with the bot kernel; "route.*" aliases are the web versions (e.g. "route.throttle" for "throttle").
+        foreach ($aliases as $key => $middleware) {
+            if (str_starts_with($key, 'route.')) {
+                $aliases[substr($key, 6)] = $middleware;
+            }
+        }
+
+        foreach ($aliases as $key => $middleware) {
             $this->router->aliasMiddleware($key, $middleware);
         }
     }

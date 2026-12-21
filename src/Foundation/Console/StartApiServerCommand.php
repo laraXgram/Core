@@ -31,8 +31,23 @@ class StartApiServerCommand extends Command
      */
     public function handle()
     {
-        if (empty(config('bot.api_server.api_id')) || empty('bot.api_server.api_hash'))
+        if (empty(config('bot.api_server.api_id')) || empty(config('bot.api_server.api_hash'))) {
             $this->components->error("api_id or api_hash not set in [ config.bot ].");
+
+            return self::FAILURE;
+        }
+
+        if (! $this->usesLaraGramServer() && ($this->streamsFiles() || ! $this->storesFiles())) {
+            $this->components->error('File streaming and disabling file storage are only supported by the LaraGram API Server.');
+
+            return self::FAILURE;
+        }
+
+        if (! $this->storesFiles() && ! $this->streamsFiles()) {
+            $this->components->error('Disabling file storage requires file streaming, set [bot.api_server.stream_files] to true.');
+
+            return self::FAILURE;
+        }
 
         if (!file_exists($this->option('dir')))
             mkdir($this->option('dir'), recursive: true);
@@ -47,6 +62,10 @@ class StartApiServerCommand extends Command
             usleep(500 * 1000);
         }
 
+        if (!$process->isSuccessful()) {
+            $this->components->error('Bot API Server [' . $this->option('binary') . '] exited with code ' . $process->getExitCode() . '.');
+        }
+
         return $process->getExitCode();
     }
 
@@ -57,7 +76,7 @@ class StartApiServerCommand extends Command
      */
     protected function startProcess()
     {
-        $process = new Process($this->apiServerCommand());
+        $process = new Process($this->apiServerCommand(), timeout: null);
 
         $this->trap(fn () => [SIGTERM, SIGINT, SIGHUP, SIGUSR1, SIGUSR2, SIGQUIT], function ($signal) use ($process) {
             if ($process->isRunning()) {
@@ -67,7 +86,7 @@ class StartApiServerCommand extends Command
             exit;
         });
 
-        $process->start();
+        $process->start(fn ($type, $buffer) => $this->output->write($buffer));
 
         return $process;
     }
@@ -75,7 +94,7 @@ class StartApiServerCommand extends Command
     public function apiServerCommand()
     {
         $command = [
-            'telegram-bot-api',
+            $this->option('binary'),
             '--local',
             '--http-ip-address=' . $this->option('host'),
             '--http-port=' . $this->option('port'),
@@ -88,11 +107,50 @@ class StartApiServerCommand extends Command
         $BOT_API_SERVER_STAT_IP = config('bot.api_server.stat.ip');
         $BOT_API_SERVER_STAT_PORT = config('bot.api_server.stat.port');
 
-        if (!empty($BOT_API_SERVER_LOG_DIR)) $command[] = $BOT_API_SERVER_LOG_DIR;
-        if (!empty($BOT_API_SERVER_STAT_IP))  $command[] = $BOT_API_SERVER_STAT_IP;
-        if (!empty($BOT_API_SERVER_STAT_PORT)) $command[] = $BOT_API_SERVER_STAT_PORT;
+        if (!empty($BOT_API_SERVER_LOG_DIR)) $command[] = '--log=' . $BOT_API_SERVER_LOG_DIR;
+        if (!empty($BOT_API_SERVER_STAT_IP))  $command[] = '--http-stat-ip-address=' . $BOT_API_SERVER_STAT_IP;
+        if (!empty($BOT_API_SERVER_STAT_PORT)) $command[] = '--http-stat-port=' . $BOT_API_SERVER_STAT_PORT;
+
+        if ($this->streamsFiles()) {
+            $command[] = '--stream-files';
+            $command[] = '--stream-read-ahead=' . (int) config('bot.api_server.stream_read_ahead', 4);
+        }
+
+        if (! $this->storesFiles()) {
+            $command[] = '--no-file-storage';
+        }
 
         return $command;
+    }
+
+    /**
+     * Determine if the server streams files at their /file/ URLs.
+     *
+     * @return bool
+     */
+    protected function streamsFiles(): bool
+    {
+        return filter_var(config('bot.api_server.stream_files', false), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * Determine if the server writes files to disk.
+     *
+     * @return bool
+     */
+    protected function storesFiles(): bool
+    {
+        return filter_var(config('bot.api_server.file_storage', true), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * Determine if the configured binary is the LaraGram API Server.
+     *
+     * @return bool
+     */
+    protected function usesLaraGramServer(): bool
+    {
+        return str_contains(basename((string) $this->option('binary')), 'laragram-server');
     }
 
     /**
@@ -103,6 +161,7 @@ class StartApiServerCommand extends Command
     protected function getOptions()
     {
         return [
+            ['binary', null, InputOption::VALUE_OPTIONAL, 'Specify the bot API server binary (e.g. telegram-bot-api or laragram-server).', config('bot.api_server.binary') ?? 'telegram-bot-api'],
             ['host', null, InputOption::VALUE_OPTIONAL, "Specify the host IP address for the bot API server", config('bot.api_server.ip') ?? '127.0.0.1'],
             ['port', null, InputOption::VALUE_OPTIONAL, 'Specify the port for the bot API server.', config('bot.api_server.port') ?? 8081],
             ['dir', null, InputOption::VALUE_OPTIONAL, 'Specify the directory path for the API server.', config('bot.api_server.dir') ?? app('path.storage') . 'app/apiserver'],

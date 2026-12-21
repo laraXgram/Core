@@ -1,6 +1,9 @@
 <?php
 
+use LaraGram\Broadcasting\PendingBroadcast;
+use LaraGram\Broadcasting\SkippedPendingBroadcast;
 use LaraGram\Container\Container;
+use LaraGram\Contracts\Broadcasting\Factory as BroadcastFactory;
 use LaraGram\Contracts\Auth\Access\Gate;
 use LaraGram\Contracts\Auth\Guard;
 use LaraGram\Contracts\Auth\Factory as AuthFactory;
@@ -22,6 +25,7 @@ use LaraGram\Queue\CallQueuedClosure;
 use LaraGram\Routing\Router;
 use LaraGram\Support\Facades\Date;
 use LaraGram\Support\Facades\Route;
+use LaraGram\Support\HtmlString;
 use LaraGram\Support\Uri;
 use LaraGram\Validation\Factory as ValidationFactory;
 use LaraGram\Contracts\View\Factory as ViewFactory;
@@ -171,13 +175,33 @@ if (! function_exists('back')) {
     /**
      * Create a new redirect response to the previous location.
      *
-     * @param  int  $status
+     * While a bot update is handled this takes the user back along their
+     * navigation trail: back(), back(2) or back('step-name').
+     *
+     * @param  int|string  $status  The HTTP status, or the number of steps or the name of a step.
      * @param  array  $headers
-     * @param  mixed  $fallback
+     * @param  mixed  $fallback  The URL, or the listen name or callback when there is nothing to go back to.
+     * @return \LaraGram\Http\RedirectResponse|\LaraGram\Listening\Navigation\BackResponse
      */
-    function back($status = 302, $headers = [], $fallback = false): RedirectResponse
+    function back($status = 302, $headers = [], $fallback = false)
     {
-        return app('redirect')->back($status, $headers, $fallback);
+        if (app('redirect') instanceof \LaraGram\Listening\Redirector) {
+            return app('redirect')->back($status === 302 ? 1 : $status, $fallback ?: null);
+        }
+
+        return app('http.redirect')->back($status, $headers, $fallback);
+    }
+}
+
+if (! function_exists('navigation')) {
+    /**
+     * Get the navigator of the bot's steps.
+     *
+     * @return \LaraGram\Listening\Navigation\Navigator
+     */
+    function navigation()
+    {
+        return app('navigation');
     }
 }
 
@@ -205,6 +229,52 @@ if (! function_exists('bcrypt')) {
     function bcrypt($value, $options = [])
     {
         return app('hash')->driver('bcrypt')->make($value, $options);
+    }
+}
+
+if (! function_exists('broadcast')) {
+    /**
+     * Begin broadcasting an event.
+     *
+     * @param  mixed  $event
+     */
+    function broadcast($event = null): PendingBroadcast
+    {
+        return app(BroadcastFactory::class)->event($event);
+    }
+}
+
+if (! function_exists('broadcast_if')) {
+    /**
+     * Begin broadcasting an event if the given condition is true.
+     *
+     * @param  bool  $boolean
+     * @param  mixed  $event
+     */
+    function broadcast_if($boolean, $event = null): PendingBroadcast
+    {
+        if ($boolean) {
+            return app(BroadcastFactory::class)->event(value($event));
+        } else {
+            return new SkippedPendingBroadcast;
+        }
+    }
+}
+
+if (! function_exists('broadcast_unless')) {
+    /**
+     * Begin broadcasting an event unless the given condition is true.
+     *
+     * @param  bool  $boolean
+     * @param  mixed  $event
+     */
+    function broadcast_unless($boolean, $event = null): PendingBroadcast
+    {
+        if (! $boolean) {
+            return app(BroadcastFactory::class)->event(value($event));
+        } else {
+            return new SkippedPendingBroadcast;
+        }
     }
 }
 
@@ -321,6 +391,34 @@ if (! function_exists('cookie')) {
         }
 
         return $cookie->make($name, $value, $minutes, $path, $domain, $secure, $httpOnly, $raw, $sameSite);
+    }
+}
+
+if (! function_exists('csrf_field')) {
+    /**
+     * Generate a CSRF token form field.
+     */
+    function csrf_field(): HtmlString
+    {
+        return new HtmlString('<input type="hidden" name="_token" value="'.csrf_token().'" autocomplete="off">');
+    }
+}
+
+if (! function_exists('csrf_token')) {
+    /**
+     * Get the CSRF token value.
+     *
+     * @throws \RuntimeException
+     */
+    function csrf_token(): ?string
+    {
+        $session = app('session');
+
+        if (isset($session)) {
+            return $session->token();
+        }
+
+        throw new RuntimeException('Application session store not set.');
     }
 }
 
@@ -484,9 +582,21 @@ if (! function_exists('logs')) {
     }
 }
 
+if (! function_exists('method_field')) {
+    /**
+     * Generate a form field to spoof the HTTP verb used by forms.
+     *
+     * @param  string  $method
+     */
+    function method_field($method): HtmlString
+    {
+        return new HtmlString('<input type="hidden" name="_method" value="'.$method.'">');
+    }
+}
+
 if (! function_exists('now')) {
     /**
-     * Create a new Carbon instance for the current time.
+     * Create a new Tempora instance for the current time.
      *
      * @param  \DateTimeZone|string|null  $tz
      * @return \LaraGram\Support\Tempora
@@ -494,6 +604,22 @@ if (! function_exists('now')) {
     function now($tz = null)
     {
         return Date::now($tz);
+    }
+}
+
+if (! function_exists('old')) {
+    /**
+     * Retrieve an old input item.
+     *
+     * Reads the HTTP request: the "request" binding is the bot update.
+     *
+     * @param  string|null  $key
+     * @param  \LaraGram\Database\Eloquent\Model|string|array|null  $default
+     * @return string|array|null
+     */
+    function old($key = null, $default = null)
+    {
+        return app('http.request')->old($key, $default);
     }
 }
 
@@ -556,16 +682,25 @@ if (! function_exists('public_path')) {
 
 if (! function_exists('redirect')) {
     /**
-     * Get an instance of the redirector for the active request type.
+     * Get an instance of the redirector, or a redirect response to the given path.
      *
-     * Resolves the Listening\Redirector under the bot kernel and the
-     * Routing\Redirector under the HTTP kernel.
+     * Without a path, resolves the Listening\Redirector under the bot kernel
+     * and the Routing\Redirector under the HTTP kernel. A path is always a
+     * web redirect.
      *
-     * @return \LaraGram\Listening\Redirector|\LaraGram\Routing\Redirector
+     * @param  string|null  $to
+     * @param  int  $status
+     * @param  array  $headers
+     * @param  bool|null  $secure
+     * @return ($to is null ? \LaraGram\Listening\Redirector|\LaraGram\Routing\Redirector : \LaraGram\Http\RedirectResponse)
      */
-    function redirect()
+    function redirect($to = null, $status = 302, $headers = [], $secure = null)
     {
-        return app('redirect');
+        if (is_null($to)) {
+            return app('redirect');
+        }
+
+        return app('http.redirect')->to($to, $status, $headers, $secure);
     }
 }
 
@@ -827,6 +962,22 @@ if (! function_exists('template_path')) {
     }
 }
 
+if (! function_exists('to_action')) {
+    /**
+     * Create a new redirect response to a controller action.
+     *
+     * @param  string|array  $action
+     * @param  mixed  $parameters
+     * @param  int  $status
+     * @param  array  $headers
+     * @return \LaraGram\Http\RedirectResponse
+     */
+    function to_action($action, $parameters = [], $status = 302, $headers = [])
+    {
+        return app('http.redirect')->action($action, $parameters, $status, $headers);
+    }
+}
+
 if (! function_exists('to_listen')) {
     /**
      * Create a new redirect response to a named listen.
@@ -837,7 +988,7 @@ if (! function_exists('to_listen')) {
      */
     function to_listen($listen, $parameters = [])
     {
-        return redirect()->listen($listen, $parameters);
+        return app('listener.redirect')->listen($listen, $parameters);
     }
 }
 
@@ -847,11 +998,13 @@ if (! function_exists('to_route')) {
      *
      * @param  \BackedEnum|string  $route
      * @param  mixed  $parameters
+     * @param  int  $status
+     * @param  array  $headers
      * @return \LaraGram\Http\RedirectResponse
      */
-    function to_route($route, $parameters = [])
+    function to_route($route, $parameters = [], $status = 302, $headers = [])
     {
-        return redirect()->route($route, $parameters);
+        return app('http.redirect')->route($route, $parameters, $status, $headers);
     }
 }
 

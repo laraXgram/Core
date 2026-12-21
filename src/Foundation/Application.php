@@ -46,7 +46,7 @@ class Application extends Container implements ApplicationContract, CachesConfig
      *
      * @var string
      */
-    const VERSION = "4.0.0";
+    const VERSION = "4.9.0";
 
     /**
      * The base path for the LaraGram installation.
@@ -1169,7 +1169,7 @@ class Application extends Container implements ApplicationContract, CachesConfig
      */
     public function handleBot(Request $request, int $type = self::BOT_MAIN_REQUEST, bool $catch = true): \LaraGram\Request\Response
     {
-        return $this[BotKernelContract::class]->handle(Request::createFromBase($request));
+        return $this[BotKernelContract::class]->handle(Request::createFromBase(["", $request->update(), $request->server()]));
     }
 
     /**
@@ -1179,7 +1179,7 @@ class Application extends Container implements ApplicationContract, CachesConfig
      */
     public function handleHttp(\LaraGram\Http\BaseRequest $request, int $type = self::HTTP_MAIN_REQUEST, bool $catch = true): \LaraGram\Http\BaseResponse
     {
-        return $this[HttpKernelContract::class]->handle(Request::createFromBase($request));
+        return $this[HttpKernelContract::class]->handle(HttpRequest::createFromBase($request));
     }
 
     /**
@@ -1641,7 +1641,8 @@ class Application extends Container implements ApplicationContract, CachesConfig
     {
         foreach ([
                      'app' => [self::class, \LaraGram\Contracts\Container\Container::class, \LaraGram\Contracts\Foundation\Application::class],
-                     'auth' => [\LaraGram\Auth\AuthManager::class],
+                     'auth' => [\LaraGram\Auth\AuthManager::class, \LaraGram\Contracts\Auth\Factory::class],
+                     'auth.driver' => [\LaraGram\Contracts\Auth\Guard::class],
                      'blade.compiler' => [\LaraGram\View\Compilers\BladeCompiler::class],
                      'cache' => [\LaraGram\Cache\CacheManager::class, \LaraGram\Contracts\Cache\Factory::class],
                      'cache.store' => [\LaraGram\Cache\Repository::class, \LaraGram\Contracts\Cache\Repository::class],
@@ -1658,6 +1659,7 @@ class Application extends Container implements ApplicationContract, CachesConfig
                      'hash' => [\LaraGram\Hashing\HashManager::class],
                      'hash.driver' => [\LaraGram\Contracts\Hashing\Hasher::class],
                      'http.request' => [\LaraGram\Http\Request::class],
+                     'image' => [\LaraGram\Image\ImageManager::class],
                      'keyboard' => [\LaraGram\Keyboard\Keyboard::class],
                      'listener' => [\LaraGram\Listening\Listener::class, \LaraGram\Contracts\Listening\Registrar::class, \LaraGram\Contracts\Listening\BindingRegistrar::class],
                      'listener.path' => [\LaraGram\Listening\PathGenerator::class, \LaraGram\Contracts\Listening\PathGenerator::class],
@@ -1665,7 +1667,7 @@ class Application extends Container implements ApplicationContract, CachesConfig
                      'queue' => [\LaraGram\Queue\QueueManager::class, \LaraGram\Contracts\Queue\Factory::class, \LaraGram\Contracts\Queue\Monitor::class],
                      'queue.connection' => [\LaraGram\Contracts\Queue\Queue::class],
                      'queue.failer' => [\LaraGram\Queue\Failed\FailedJobProviderInterface::class],
-                     'redirect' => [\LaraGram\Listening\Redirector::class],
+                     'listener.redirect' => [\LaraGram\Listening\Redirector::class],
                      'http.redirect' => [\LaraGram\Routing\Redirector::class],
                      'redis' => [\LaraGram\Redis\RedisManager::class, \LaraGram\Contracts\Redis\Factory::class],
                      'redis.connection' => [\LaraGram\Redis\Connections\Connection::class, \LaraGram\Contracts\Redis\Connection::class],

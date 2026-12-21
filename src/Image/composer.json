@@ -1,0 +1,46 @@
+{
+    "name": "laraxgram/image",
+    "description": "The LaraGram Image package.",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "laraXgram",
+            "email": "laraxgram@gmail.com"
+        }
+    ],
+    "homepage": "https://laraxgram.github.io",
+    "support": {
+        "issues": "https://github.com/laraxgram/core/issues",
+        "source": "https://github.com/laraxgram/core"
+    },
+    "require": {
+        "php": "^8.3",
+        "laraxgram/conditionable": "^4.0",
+        "laraxgram/container": "^4.0",
+        "laraxgram/contracts": "^4.0",
+        "laraxgram/filesystem": "^4.0",
+        "laraxgram/http": "^4.0",
+        "laraxgram/macroable": "^4.0",
+        "laraxgram/support": "^4.0"
+    },
+    "suggest": {
+        "ext-exif": "Required to orient JPEG images using their EXIF data with the GD driver.",
+        "ext-fileinfo": "Required to use the Image class.",
+        "ext-gd": "Required to use the GD image driver.",
+        "ext-imagick": "Required to use the Imagick image driver."
+    },
+    "minimum-stability": "dev",
+    "autoload": {
+        "psr-4": {
+            "LaraGram\\Image\\": ""
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-master": "4.x-dev"
+        }
+    }
+}

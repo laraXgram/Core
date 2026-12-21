@@ -2,6 +2,8 @@
 
 namespace LaraGram\Keyboard;
 
+use LaraGram\Listening\Navigation\Navigator;
+
 class Make
 {
     /**
@@ -13,6 +15,35 @@ class Make
     public static function row(...$col): array
     {
         return [...$col];
+    }
+
+    /**
+     * Pressing the button takes the user back along their navigation trail, with no listen to define.
+     *
+     * @param string $text
+     * @param int|string $step The number of steps, or the name of a step.
+     * @param string $style Must be one of “danger” (red), “success” (green) or “primary” (blue).
+     * @param int $icon_custom_emoji_id
+     * @param string|null $fallback The name of the listen to run when there is nothing to go back to.
+     * @return array
+     */
+    public static function back(string $text = 'Back', int|string $step = 1, string $style = '', int $icon_custom_emoji_id = 0, ?string $fallback = null): array
+    {
+        return self::callbackData($text, Navigator::buttonData($step, $fallback), $style, $icon_custom_emoji_id);
+    }
+
+    /**
+     * A row of buttons for the steps of the user's navigation trail, leaving out the one they are on.
+     *
+     * @return array
+     */
+    public static function breadcrumbs(): array
+    {
+        $trail = array_slice(app('navigation')->trail(), 0, -1);
+
+        $trail = array_filter($trail, fn ($crumb) => $crumb->name !== null);
+
+        return self::row(...array_map(fn ($crumb) => self::back($crumb->label(), $crumb->name), array_values($trail)));
     }
 
     /**
@@ -66,7 +97,7 @@ class Make
      * @param int|string $icon_custom_emoji_id
      * @return array
      */
-    public static function loginUrl(string $text, string $url, string $forward_text = null, string $bot_username = null, bool $request_write_access = null, string $style = '', int|string $icon_custom_emoji_id = 0): array
+    public static function loginUrl(string $text, string $url, ?string $forward_text = null, ?string $bot_username = null, ?bool $request_write_access = null, string $style = '', int|string $icon_custom_emoji_id = 0): array
     {
         return [
             'text' => $text,
@@ -134,7 +165,7 @@ class Make
      * @param int|string|null $icon_custom_emoji_id
      * @return array
      */
-    public static function switchInlineQueryChosenChat(string $text, string $query = '', array $options = [], string $style = '', int|string $icon_custom_emoji_id = null): array
+    public static function switchInlineQueryChosenChat(string $text, string $query = '', array $options = [], string $style = '', int|string|null $icon_custom_emoji_id = null): array
     {
         return [
             'text' => $text,
@@ -169,6 +200,21 @@ class Make
     }
 
     // TODO: add callbackGame button
+
+    /**
+     * Mark an already built inline button as disabled, so pressing it does nothing.
+     * The disabled button is described by an empty `DisabledButton` object.
+     *
+     * @param array $button A button built by one of the other `Make` methods.
+     * @return array
+     */
+    public static function disabled(array $button): array
+    {
+        return [
+            ...$button,
+            'disabled' => new \stdClass()
+        ];
+    }
 
     /**
      * Text of the button. If none of the optional fields are used, it will be sent as a message when the button is pressed.
@@ -219,7 +265,7 @@ class Make
      * @param int|string $icon_custom_emoji_id
      * @return array
      */
-    public static function requestUsers(string $text, int $id = null, int $max_quantity = 1, array $options = [], string $style = '', int|string $icon_custom_emoji_id = 0): array
+    public static function requestUsers(string $text, ?int $id = null, int $max_quantity = 1, array $options = [], string $style = '', int|string $icon_custom_emoji_id = 0): array
     {
         return [
             'text' => $text,
@@ -248,7 +294,7 @@ class Make
      * @param int|string $icon_custom_emoji_id
      * @return array
      */
-    public static function requestChat(string $text, int $id = null, array $options = [], string $style = '', int|string $icon_custom_emoji_id = 0): array
+    public static function requestChat(string $text, ?int $id = null, array $options = [], string $style = '', int|string $icon_custom_emoji_id = 0): array
     {
         return [
             'text' => $text,
@@ -256,6 +302,33 @@ class Make
                 'request_id' => is_null($id) ? rand(1_000_000_000, 9_999_999_999) : $id,
                 ...$options
             ],
+            'style' => $style,
+            'icon_custom_emoji_id' => $icon_custom_emoji_id
+        ];
+    }
+
+    /**
+     * Pressing the button will ask the user to create and share a bot that will be managed by the current bot.
+     * Information about the created bot is delivered through the `managed_bot` update and a `managed_bot_created` service message.
+     * Available for bots that can manage bots, in private chats only.
+     *
+     * @param string $text
+     * @param int|null $id The `request_id` must be a 32-bit number, if empty a random number will be generated for each request.
+     * @param string|null $suggested_name Suggested name for the bot.
+     * @param string|null $suggested_username Suggested username for the bot.
+     * @param string $style Must be one of “danger” (red), “success” (green) or “primary” (blue). If omitted, then an app-specific style is used.
+     * @param int|string $icon_custom_emoji_id
+     * @return array
+     */
+    public static function requestManagedBot(string $text, ?int $id = null, ?string $suggested_name = null, ?string $suggested_username = null, string $style = '', int|string $icon_custom_emoji_id = 0): array
+    {
+        return [
+            'text' => $text,
+            'request_managed_bot' => array_filter([
+                'request_id' => is_null($id) ? rand(1_000_000_000, 9_999_999_999) : $id,
+                'suggested_name' => $suggested_name,
+                'suggested_username' => $suggested_username,
+            ], fn ($value) => !is_null($value)),
             'style' => $style,
             'icon_custom_emoji_id' => $icon_custom_emoji_id
         ];

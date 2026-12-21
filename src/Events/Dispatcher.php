@@ -4,8 +4,11 @@ namespace LaraGram\Events;
 
 use Closure;
 use Exception;
+use LaraGram\Bus\DebounceLock;
 use LaraGram\Bus\UniqueLock;
 use LaraGram\Container\Container;
+use LaraGram\Contracts\Broadcasting\Factory as BroadcastFactory;
+use LaraGram\Contracts\Broadcasting\ShouldBroadcast;
 use LaraGram\Contracts\Cache\Repository as Cache;
 use LaraGram\Contracts\Container\Container as ContainerContract;
 use LaraGram\Contracts\Events\Dispatcher as DispatcherContract;
@@ -18,6 +21,7 @@ use LaraGram\Contracts\Queue\ShouldQueue;
 use LaraGram\Contracts\Queue\ShouldQueueAfterCommit;
 use LaraGram\Queue\Attributes\Backoff;
 use LaraGram\Queue\Attributes\Connection;
+use LaraGram\Queue\Attributes\DebounceFor;
 use LaraGram\Queue\Attributes\Delay;
 use LaraGram\Queue\Attributes\DeleteWhenMissingModels;
 use LaraGram\Queue\Attributes\FailOnTimeout;
@@ -36,6 +40,7 @@ use LaraGram\Support\Traits\ReflectsClosures;
 use ReflectionClass;
 
 use function LaraGram\Support\enum_value;
+use LogicException;
 
 class Dispatcher implements DispatcherContract
 {
@@ -317,6 +322,10 @@ class Dispatcher implements DispatcherContract
      */
     protected function invokeListeners($event, $payload, $halt = false)
     {
+        if ($this->shouldBroadcast($payload)) {
+            $this->broadcastEvent($payload[0]);
+        }
+
         $responses = [];
 
         foreach ($this->getListeners($event) as $listener) {
@@ -356,6 +365,42 @@ class Dispatcher implements DispatcherContract
         }
 
         return [$event, Arr::wrap($payload)];
+    }
+
+    /**
+     * Determine if the payload has a broadcastable event.
+     *
+     * @return bool
+     */
+    protected function shouldBroadcast(array $payload)
+    {
+        return isset($payload[0]) &&
+               $payload[0] instanceof ShouldBroadcast &&
+               $this->broadcastWhen($payload[0]);
+    }
+
+    /**
+     * Check if the event should be broadcasted by the condition.
+     *
+     * @param  mixed  $event
+     * @return bool
+     */
+    protected function broadcastWhen($event)
+    {
+        return method_exists($event, 'broadcastWhen')
+            ? $event->broadcastWhen()
+            : true;
+    }
+
+    /**
+     * Broadcast the given event class.
+     *
+     * @param  \LaraGram\Contracts\Broadcasting\ShouldBroadcast  $event
+     * @return void
+     */
+    protected function broadcastEvent($event)
+    {
+        $this->container->make(BroadcastFactory::class)->queue($event);
     }
 
     /**
@@ -619,6 +664,12 @@ class Dispatcher implements DispatcherContract
     {
         [$listener, $job] = $this->createListenerAndJob($class, $method, $arguments);
 
+        $debounceFor = $this->getAttributeValue($listener, DebounceFor::class, 'debounceFor');
+
+        if (! is_null($debounceFor) && $job->shouldBeUnique) {
+            throw new LogicException('A debounced listener cannot also implement ShouldBeUnique.');
+        }
+
         if ($job->shouldBeUnique &&
             ! (new UniqueLock($this->container->make(Cache::class)))->acquire($job)) {
             return;
@@ -642,6 +693,19 @@ class Dispatcher implements DispatcherContract
 
         if (is_null($queue)) {
             $queue = $this->resolveQueueFromQueueRoute($listener) ?? null;
+        }
+
+        // A debounced listener waits for its quiet period, and every event
+        // dispatched within that period takes the lock over, so only the
+        // last one is left to handle.
+        if (! is_null($debounceFor)) {
+            $debounce = (new DebounceLock($this->container->make(Cache::class)))->acquire(
+                $job, $debounceFor, $this->getAttributeInstance($listener, DebounceFor::class)?->maxWait
+            );
+
+            $job->debounceOwner = $debounce['owner'];
+
+            $delay ??= $debounce['maxWaitExceeded'] ? 0 : $debounceFor;
         }
 
         is_null($delay)

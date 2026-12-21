@@ -47,6 +47,30 @@ trait CompilesKeyboards
     }
 
     /**
+     * Compile the @keyboardDirection directive.
+     *
+     * The keyboard follows the locale of the application by default; this
+     * forces it one way or the other.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    public function compileKeyboardDirection($expression)
+    {
+        $direction = trim($this->stripParentheses($expression ?? ''));
+
+        if ($direction === '' || strtolower(trim($direction, '\'"')) === 'rtl') {
+            return "<?php \$__t8__kb->rightToLeft(); ?>";
+        }
+
+        if (strtolower(trim($direction, '\'"')) === 'ltr') {
+            return "<?php \$__t8__kb->leftToRight(); ?>";
+        }
+
+        return "<?php \$__t8__kb->rightToLeft((bool) {$direction}); ?>";
+    }
+
+    /**
      * Compile the @row directive.
      *
      * @param  string|null  $expression
@@ -66,6 +90,28 @@ trait CompilesKeyboards
     public function compileEndRow($expression)
     {
         return "<?php if (! empty(\$__t8__row)) { \$__t8__kb->appendRow(\$__t8__row); } \$__t8__row = []; ?>";
+    }
+
+    /**
+     * Compile the @back directive: a button that takes the user back along their trail.
+     *
+     * @param  string|null  $expression
+     * @return string
+     */
+    public function compileBack($expression)
+    {
+        return "<?php \$__t8__row[] = \\LaraGram\\Keyboard\\Make::back{$expression}; ?>";
+    }
+
+    /**
+     * Compile the @breadcrumbs directive: the user's trail as text.
+     *
+     * @param  string|null  $expression
+     * @return string
+     */
+    public function compileBreadcrumbs($expression)
+    {
+        return "<?php echo e(navigation()->breadcrumbs{$expression}); ?>";
     }
 
     /**

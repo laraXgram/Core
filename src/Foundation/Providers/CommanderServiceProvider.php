@@ -2,6 +2,13 @@
 
 namespace LaraGram\Foundation\Providers;
 
+use LaraGram\Broadcasting\Console\CancelCommand as BroadcastCancelCommand;
+use LaraGram\Broadcasting\Console\ChannelListCommand;
+use LaraGram\Broadcasting\Console\ChannelMakeCommand;
+use LaraGram\Broadcasting\Console\TablesCommand as BroadcastTablesCommand;
+use LaraGram\Broadcasting\Console\InstallCommand as BroadcastingInstallCommand;
+use LaraGram\Broadcasting\Console\RecallCommand as BroadcastRecallCommand;
+use LaraGram\Broadcasting\Console\StatusCommand as BroadcastStatusCommand;
 use LaraGram\Cache\Console\CacheTableCommand;
 use LaraGram\Cache\Console\ClearCommand as CacheClearCommand;
 use LaraGram\Cache\Console\ForgetCommand as CacheForgetCommand;
@@ -79,6 +86,8 @@ use LaraGram\Foundation\Console\RouteClearCommand;
 use LaraGram\Foundation\Console\RouteListCommand;
 use LaraGram\Foundation\Console\RuleMakeCommand;
 use LaraGram\Foundation\Console\ScopeMakeCommand;
+use LaraGram\Foundation\Console\PollCommand;
+use LaraGram\Foundation\Console\WebsocketCommand;
 use LaraGram\Foundation\Console\ServeCommand;
 use LaraGram\Foundation\Console\StartApiServerCommand;
 use LaraGram\Foundation\Console\StorageLinkCommand;
@@ -88,6 +97,8 @@ use LaraGram\Foundation\Console\TemplateMakeCommand;
 use LaraGram\Foundation\Console\TraitMakeCommand;
 use LaraGram\Foundation\Console\UpCommand;
 use LaraGram\Foundation\Console\VendorPublishCommand;
+use LaraGram\Foundation\Console\TemplateCacheCommand;
+use LaraGram\Foundation\Console\TemplateClearCommand;
 use LaraGram\Foundation\Console\ViewCacheCommand;
 use LaraGram\Foundation\Console\ViewClearCommand;
 use LaraGram\Foundation\Console\ViewMakeCommand;
@@ -113,8 +124,8 @@ use LaraGram\Queue\Console\RetryBatchCommand as QueueRetryBatchCommand;
 use LaraGram\Queue\Console\RetryCommand as QueueRetryCommand;
 use LaraGram\Queue\Console\TableCommand;
 use LaraGram\Queue\Console\WorkCommand as QueueWorkCommand;
-use LaraGram\Routing\Console\ControllerMakeCommand;
-use LaraGram\Routing\Console\MiddlewareMakeCommand;
+use LaraGram\Listening\Console\ControllerMakeCommand;
+use LaraGram\Listening\Console\MiddlewareMakeCommand;
 use LaraGram\Session\Console\SessionTableCommand;
 use LaraGram\Support\ServiceProvider;
 
@@ -127,8 +138,12 @@ class CommanderServiceProvider extends ServiceProvider implements DeferrableProv
      */
     protected $commands = [
         'About' => AboutCommand::class,
+        'BroadcastCancel' => BroadcastCancelCommand::class,
+        'BroadcastRecall' => BroadcastRecallCommand::class,
+        'BroadcastStatus' => BroadcastStatusCommand::class,
         'CacheClear' => CacheClearCommand::class,
         'CacheForget' => CacheForgetCommand::class,
+        'ChannelList' => ChannelListCommand::class,
         'ClearCompiled' => ClearCompiledCommand::class,
         'ConfigCache' => ConfigCacheCommand::class,
         'ConfigClear' => ConfigClearCommand::class,
@@ -184,11 +199,15 @@ class CommanderServiceProvider extends ServiceProvider implements DeferrableProv
         'ScheduleInterrupt' => ScheduleInterruptCommand::class,
         'SchedulePause' => SchedulePauseCommand::class,
         'ScheduleResume' => ScheduleResumeCommand::class,
+        'Poll' => PollCommand::class,
+        'Websocket' => WebsocketCommand::class,
         'ShowModel' => ShowModelCommand::class,
         'StartApiServerCommand' => StartApiServerCommand::class,
         'StorageLink' => StorageLinkCommand::class,
         'StorageUnlink' => StorageUnlinkCommand::class,
         'Up' => UpCommand::class,
+        'TemplateCache' => TemplateCacheCommand::class,
+        'TemplateClear' => TemplateClearCommand::class,
         'ViewCache' => ViewCacheCommand::class,
         'ViewClear' => ViewClearCommand::class,
         'WebhookDeleteCommand' => WebhookDeleteCommand::class,
@@ -204,8 +223,10 @@ class CommanderServiceProvider extends ServiceProvider implements DeferrableProv
      */
     protected $devCommands = [
         'ApiInstall' => ApiInstallCommand::class,
+        'BroadcastingInstall' => BroadcastingInstallCommand::class,
         'CacheTable' => CacheTableCommand::class,
         'CastMake' => CastMakeCommand::class,
+        'ChannelMake' => ChannelMakeCommand::class,
         'ClassMake' => ClassMakeCommand::class,
         'ComponentMake' => ComponentMakeCommand::class,
         'ConfigMake' => ConfigMakeCommand::class,
@@ -241,6 +262,7 @@ class CommanderServiceProvider extends ServiceProvider implements DeferrableProv
         'SessionTable' => SessionTableCommand::class,
         'Serve' => ServeCommand::class,
         'StubPublish' => StubPublishCommand::class,
+        'BroadcastTables' => BroadcastTablesCommand::class,
         'TemplateMakeCommand' => TemplateMakeCommand::class,
         'TraitMake' => TraitMakeCommand::class,
         'VendorPublish' => VendorPublishCommand::class,

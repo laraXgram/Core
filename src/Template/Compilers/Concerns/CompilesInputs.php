@@ -219,7 +219,71 @@ trait CompilesInputs
         "post_to_chat_page",
         "story_id",
         "month_count",
-        "checklist"
+        "checklist",
+        "actor_chat_id",
+        "added_user_ids",
+        "allow_adding_options",
+        "allows_revoting",
+        "can_manage_direct_messages",
+        "can_manage_tags",
+        "can_send_welcome_messages",
+        "can_stop",
+        "chat_join_request_query_id",
+        "comment",
+        "correct_option_ids",
+        "country_codes",
+        "custom_title",
+        "description_entities",
+        "description_parse_mode",
+        "direct_messages_topic_id",
+        "draft_id",
+        "ephemeral_message_id",
+        "ephemeral_message_parameters",
+        "exclude_from_blockchain",
+        "exclude_limited_non_upgradable",
+        "exclude_limited_upgradable",
+        "explanation_media",
+        "from_story_id",
+        "guest_query_id",
+        "hide_results_until_closes",
+        "is_access_restricted",
+        "keep_on_stop",
+        "live_photo",
+        "members_only",
+        "prices",
+        "receiver_user_id",
+        "return_bots",
+        "rich_message",
+        "send_date",
+        "shuffle_options",
+        "suggested_post_parameters",
+        "tag",
+        "web_app_url",
+        "html",
+        "public_data",
+        "chat_data",
+        "allow_queries",
+        "is_shared",
+        "widget_id",
+        "widget_query_id",
+        "data",
+        "custom_description_parse_mode",
+        "custom_description_entities",
+        "supports_inline_queries",
+        "inline_query_placeholder",
+        "needs_inline_query_location",
+        "inline_feedback_share_denominator",
+        "can_join_groups",
+        "can_read_all_group_messages",
+        "can_connect_to_business",
+        "can_manage_bots",
+        "supports_guest_queries",
+        "supports_join_request_queries",
+        "has_topics_enabled",
+        "allows_users_to_create_topics",
+        "has_topic_sidebar",
+        "can_communicate_with_bots",
+        "callback_query_mode"
     ];
 
     protected function tryCompileAllowedDirective(array $match): ?string
@@ -238,7 +302,9 @@ trait CompilesInputs
 
         if (in_array($directive, $this->allowedInputsDirectives)) {
             if ($expression !== null && $expression !== '') {
-                return "<?php \$__t8__$directive = {$expression}; ?>";
+                $value = $this->inputDirectiveValue($expression);
+
+                return "<?php \$__t8__$directive = {$value}; ?>";
             }
 
             return "<?php ob_start(); ?>";
@@ -247,9 +313,51 @@ trait CompilesInputs
         return null;
     }
 
+    /**
+     * Turn the argument of an input directive into a PHP expression.
+     *
+     * A bare word such as the "html" of @parse_mode(html) is meant as text,
+     * not as a constant, so it is quoted. Everything else is passed through.
+     *
+     * @param  string  $expression
+     * @return string
+     */
+    protected function inputDirectiveValue(string $expression): string
+    {
+        $expression = trim($expression);
+
+        if (preg_match('/^[A-Za-z][A-Za-z0-9_\-]*$/', $expression)
+            && ! in_array(strtolower($expression), ['true', 'false', 'null'], true)) {
+            return "'".$expression."'";
+        }
+
+        return $expression;
+    }
+
+    /**
+     * Compile the @reply directive, a shortcut for @reply_parameters: the
+     * message id first, then the other reply_parameters fields, positional
+     * or named. Without arguments it replies to the message of the current
+     * update, when there is one.
+     *
+     * @param  string|null  $expression
+     * @return string
+     */
+    public function compileReply($expression)
+    {
+        $arguments = trim($this->stripParentheses($expression ?? ''));
+
+        if ($arguments === '') {
+            return "<?php if ((\$__reply_to = message()->message_id ?? null) !== null) { \$__t8__reply_parameters = \\LaraGram\\Laraquest\\Updates\\ReplyParameters::init(message_id: \$__reply_to); } ?>";
+        }
+
+        return "<?php \$__t8__reply_parameters = \\LaraGram\\Laraquest\\Updates\\ReplyParameters::init({$arguments}); ?>";
+    }
+
     public function compileMethod($expression)
     {
-        $method = str_replace(['(', ')', '("', '")', '(\'', '\')', ], '', $expression);
-        return "<?php \$__t8__method = $method ?>";
+        $method = trim($this->stripParentheses($expression ?? ''));
+
+        return "<?php \$__t8__method = {$method}; ?>";
     }
 }

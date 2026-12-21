@@ -3,6 +3,7 @@
 namespace LaraGram\Listening;
 
 use Closure;
+use LaraGram\Pagination\TelegramPaginator;
 use LaraGram\Support\Str;
 
 trait HandlerTrait
@@ -285,6 +286,15 @@ trait HandlerTrait
         return $this->addListen('CALLBACK_DATA', $pattern, $action);
     }
 
+    /**
+     * Listen for a tap on the navigation keyboard of a Telegram paginator.
+     */
+    public function onPaginate(string $key, Closure|array|string $action)
+    {
+        return $this->addListen('CALLBACK_DATA', TelegramPaginator::listenPattern($key), $action)
+            ->where('page', '[0-9]+');
+    }
+
     public function onMessageType(array|string $type, Closure|array|string $action)
     {
         $type = is_array($type) ? implode('|', $type) : $type;
@@ -433,14 +443,24 @@ trait HandlerTrait
         return $this->scopedContainerText('edited_message', $pattern, $action);
     }
 
-    public function onChannelPostCaption(string $pattern, Closure|array|string $action)
+    public function onChannelPostText(string $pattern, Closure|array|string $action)
     {
         return $this->scopedContainerText('channel_post', $pattern, $action);
     }
 
-    public function onEditedChannelPostCaption(string $pattern, Closure|array|string $action)
+    public function onEditedChannelPostText(string $pattern, Closure|array|string $action)
     {
         return $this->scopedContainerText('edited_channel_post', $pattern, $action);
+    }
+
+    public function onChannelPostCaption(string $pattern, Closure|array|string $action)
+    {
+        return $this->onChannelPostText($pattern, $action);
+    }
+
+    public function onEditedChannelPostCaption(string $pattern, Closure|array|string $action)
+    {
+        return $this->onEditedChannelPostText($pattern, $action);
     }
 
     protected function scopedContainer(string $container, Closure|array|string $action)
@@ -652,14 +672,78 @@ trait HandlerTrait
         return $this->addListen('UPDATE', 'subscription', $action);
     }
 
+    public function onSubscriptionState(string|array $state, Closure|array|string $action)
+    {
+        $state = is_array($state) ? implode('|', $state) : $state;
+        return $this->addListen(['UPDATE', 'SUBSCRIPTION_STATE'], $state, $action);
+    }
+
+    public function onStoppedMessageGeneration(Closure|array|string $action)
+    {
+        return $this->addListen('UPDATE', 'stopped_message_generation', $action);
+    }
+
     public function onCommunityChatAdded(Closure|array|string $action)
     {
         return $this->addListen('MESSAGE', 'community_chat_added', $action);
     }
 
+    public function onCommunityChatJoined(Closure|array|string $action)
+    {
+        return $this->addListen('MESSAGE', 'community_chat_joined', $action);
+    }
+
     public function onCommunityChatRemoved(Closure|array|string $action)
     {
         return $this->addListen('MESSAGE', 'community_chat_removed', $action);
+    }
+
+    public function onWidget(Closure|array|string $action)
+    {
+        return $this->addListen('MESSAGE', 'widget', $action);
+    }
+
+    public function onWidgetQuery(Closure|array|string $action)
+    {
+        return $this->addListen('UPDATE', 'widget_query', $action);
+    }
+
+    public function onWidgetQueryType(string|array $type, Closure|array|string $action)
+    {
+        $type = is_array($type) ? implode('|', $type) : $type;
+        return $this->addListen(['UPDATE', 'WIDGET_QUERY_TYPE'], $type, $action);
+    }
+
+    public function onSharedWidgetQuery(Closure|array|string $action)
+    {
+        return $this->addListen('UPDATE', 'shared_widget_query', $action);
+    }
+
+    public function onTonWalletTransfer(Closure|array|string $action)
+    {
+        return $this->addListen('MESSAGE', 'ton_wallet_transfer', $action);
+    }
+
+    public function onPaidMessagesWaived(Closure|array|string $action)
+    {
+        return $this->addListen('MESSAGE', 'paid_messages_waived', $action);
+    }
+
+    public function onWriteAccessAllowedVia(string|array $reason, Closure|array|string $action)
+    {
+        $reason = is_array($reason) ? implode('|', $reason) : $reason;
+        return $this->addListen(['MESSAGE', 'WRITE_ACCESS'], $reason, $action);
+    }
+
+    public function onBotInvite(Closure|array|string $action)
+    {
+        return $this->onWriteAccessAllowedVia('invite', $action);
+    }
+
+    public function onUniqueGiftOrigin(string|array $origin, Closure|array|string $action)
+    {
+        $origin = is_array($origin) ? implode('|', $origin) : $origin;
+        return $this->addListen(['MESSAGE', 'GIFT_ORIGIN'], $origin, $action);
     }
 
     public function onEphemeralMessage(Closure|array|string $action)
@@ -686,6 +770,16 @@ trait HandlerTrait
     public function onPhoneNumber(Closure|array|string $action)
     {
         return $this->addListen(['TEXT', 'MESSAGE', 'ENTITIES'], 'phone_number', $action);
+    }
+
+    public function onBankCardNumber(Closure|array|string $action)
+    {
+        return $this->addListen(['TEXT', 'MESSAGE', 'ENTITIES'], 'bank_card_number', $action);
+    }
+
+    public function onTonAddress(Closure|array|string $action)
+    {
+        return $this->addListen(['TEXT', 'MESSAGE', 'ENTITIES'], 'ton_address', $action);
     }
 
     public function onTextLink(Closure|array|string $action)

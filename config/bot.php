@@ -8,7 +8,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | The bot connection with which the request is sent by default.
-    | Set 'auto' for Multi Bot Update Handling. connection detected by `secret_token`
+    | Set 'auto' for Multi Bot Update Handling: each update's connection is
+    | detected by its unique `secret_token` (or webhook `url`).
     | Or set "connection_name" for a specific connection.
     */
 
@@ -26,7 +27,9 @@ return [
     ],
 
     'api_server' => [
+        'binary' => env("API_BINARY", "telegram-bot-api"),
         'endpoint' => env("API_ENDPOINT", "https://api.telegram.org"),
+        'mode' => env('API_MODE', 'webhook'),
         'dir' => env("API_DIR", storage_path('app/api-server')),
         'log_dir' => '',
         'ip' => '127.0.0.1',
@@ -37,6 +40,12 @@ return [
         ],
         'api_id' => env("API_ID", ''),
         'api_hash' => env("API_HASH", ''),
+
+        // LaraGram API Server only: serve files at their /file/ URLs, streamed
+        // from Telegram, and optionally never write files to disk...
+        'stream_files' => env('API_STREAM_FILES', false),
+        'stream_read_ahead' => env('API_STREAM_READ_AHEAD', 4),
+        'file_storage' => env('API_FILE_STORAGE', true),
     ],
 
     /*

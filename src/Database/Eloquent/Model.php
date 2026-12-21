@@ -7,6 +7,8 @@ use Closure;
 use Exception;
 use LaraGram\Contracts\Queue\QueueableCollection;
 use LaraGram\Contracts\Queue\QueueableEntity;
+use LaraGram\Contracts\Broadcasting\HasBroadcastChannel;
+use LaraGram\Contracts\Listening\PathListenable;
 use LaraGram\Contracts\Routing\UrlRoutable;
 use LaraGram\Contracts\Support\Arrayable;
 use LaraGram\Contracts\Support\CanBeEscapedWhenCastToString;
@@ -38,7 +40,7 @@ use Stringable;
 
 use function LaraGram\Support\enum_value;
 
-abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToString, Jsonable, JsonSerializable, QueueableEntity, Stringable, UrlRoutable
+abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToString, HasBroadcastChannel, Jsonable, JsonSerializable, PathListenable, QueueableEntity, Stringable, UrlRoutable
 {
     use Concerns\HasAttributes,
         Concerns\HasEvents,
@@ -242,6 +244,13 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
      * @var (callable(self, string))|null
      */
     protected static $missingAttributeViolationCallback;
+
+    /**
+     * Indicates if broadcasting is currently enabled.
+     *
+     * @var bool
+     */
+    protected static $isBroadcasting = true;
 
     /**
      * The Eloquent query builder class to use for the model.
@@ -489,6 +498,27 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
         static::$bootedCallbacks = [];
         static::$classAttributes = [];
         static::$globalScopes = [];
+    }
+
+    /**
+     * Execute a callback without broadcasting any model events for all model types.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public static function withoutBroadcasting(callable $callback)
+    {
+        $isBroadcasting = static::$isBroadcasting;
+
+        static::$isBroadcasting = false;
+
+        try {
+            return $callback();
+        } finally {
+            static::$isBroadcasting = $isBroadcasting;
+        }
     }
 
     /**
@@ -2446,6 +2476,96 @@ abstract class Model implements Arrayable, ArrayAccess, CanBeEscapedWhenCastToSt
     public function resolveSoftDeletableChildRouteBinding($childType, $value, $field)
     {
         return $this->resolveChildRouteBindingQuery($childType, $value, $field)->withTrashed()->first();
+    }
+
+    /**
+     * Get the value of the model's listen key.
+     *
+     * @return mixed
+     */
+    public function getListenKey()
+    {
+        return $this->getRouteKey();
+    }
+
+    /**
+     * Get the broadcast channel route definition that is associated with the given entity.
+     *
+     * @return string
+     */
+    public function broadcastChannelRoute()
+    {
+        return str_replace('\\', '.', get_class($this)).'.{'.Str::camel(class_basename($this)).'}';
+    }
+
+    /**
+     * Get the broadcast channel name that is associated with the given entity.
+     *
+     * @return string
+     */
+    public function broadcastChannel()
+    {
+        return str_replace('\\', '.', get_class($this)).'.'.$this->getKey();
+    }
+
+    /**
+     * Get the listen key for the model.
+     *
+     * @return string
+     */
+    public function getListenKeyName()
+    {
+        return $this->getRouteKeyName();
+    }
+
+    /**
+     * Retrieve the model for a bound listen value.
+     *
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \LaraGram\Database\Eloquent\Model|null
+     */
+    public function resolveListenBinding($value, $field = null)
+    {
+        return $this->resolveRouteBinding($value, $field);
+    }
+
+    /**
+     * Retrieve the model for a bound listen value, including soft deleted models.
+     *
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \LaraGram\Database\Eloquent\Model|null
+     */
+    public function resolveSoftDeletableListenBinding($value, $field = null)
+    {
+        return $this->resolveSoftDeletableRouteBinding($value, $field);
+    }
+
+    /**
+     * Retrieve the child model for a bound listen value.
+     *
+     * @param  string  $childType
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \LaraGram\Database\Eloquent\Model|null
+     */
+    public function resolveChildListenBinding($childType, $value, $field)
+    {
+        return $this->resolveChildRouteBinding($childType, $value, $field);
+    }
+
+    /**
+     * Retrieve the child model for a bound listen value, including soft deleted models.
+     *
+     * @param  string  $childType
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \LaraGram\Database\Eloquent\Model|null
+     */
+    public function resolveSoftDeletableChildListenBinding($childType, $value, $field)
+    {
+        return $this->resolveSoftDeletableChildRouteBinding($childType, $value, $field);
     }
 
     /**

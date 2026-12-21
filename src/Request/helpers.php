@@ -1,8 +1,30 @@
 <?php
 
+use LaraGram\Laraquest\Updates\Chat;
+use LaraGram\Laraquest\Updates\Message;
+use LaraGram\Laraquest\Updates\User;
 use LaraGram\Request\Request;
 
+if (!function_exists('bot_connection')) {
+    /**
+     * Get the name of the bot connection handling the current update.
+     *
+     * @return string|null
+     */
+    function bot_connection(): string|null
+    {
+        $request = app('request');
+
+        return $request instanceof Request ? $request->botConnection() : null;
+    }
+}
+
 if (!function_exists('chat')) {
+    /**
+     * Get the chat the current update happened in.
+     *
+     * @return object|null
+     */
     function chat(): object|null
     {
         /**
@@ -10,29 +32,36 @@ if (!function_exists('chat')) {
          */
         $request = app('request');
         return match (true) {
-            $request->message != null => $request->message->chat,
-            $request->callback_query != null => $request->callback_query->message->chat,
-            $request->edited_message != null => $request->edited_message->chat,
-            $request->channel_post != null => $request->channel_post->chat,
-            $request->edited_channel_post != null => $request->edited_channel_post->chat,
-            $request->business_message != null => $request->business_message->chat,
-            $request->edited_business_message != null => $request->edited_business_message->chat,
-            $request->guest_message != null => $request->guest_message->chat,
-            $request->deleted_business_messages != null => $request->deleted_business_messages->chat,
-            $request->message_reaction != null => $request->message_reaction->chat,
-            $request->message_reaction_count != null => $request->message_reaction_count->chat,
-            $request->my_chat_member != null => $request->my_chat_member->chat,
-            $request->chat_member != null => $request->chat_member->chat,
-            $request->chat_join_request != null => $request->chat_join_request->chat,
-            $request->chat_boost != null => $request->chat_boost->chat,
-            $request->removed_chat_boost != null => $request->removed_chat_boost->chat,
-            $request->poll_answer != null => $request->poll_answer->voter_chat,
-            default => null
+            isset($request->message) => $request->message->chat,
+            isset($request->edited_message) => $request->edited_message->chat,
+            isset($request->channel_post) => $request->channel_post->chat,
+            isset($request->edited_channel_post) => $request->edited_channel_post->chat,
+            isset($request->business_message) => $request->business_message->chat,
+            isset($request->edited_business_message) => $request->edited_business_message->chat,
+            isset($request->guest_message) => $request->guest_message->chat,
+            isset($request->deleted_business_messages) => $request->deleted_business_messages->chat,
+            isset($request->callback_query) => $request->callback_query->message->chat,
+            isset($request->message_reaction) => $request->message_reaction->chat,
+            isset($request->message_reaction_count) => $request->message_reaction_count->chat,
+            isset($request->my_chat_member) => $request->my_chat_member->chat,
+            isset($request->chat_member) => $request->chat_member->chat,
+            isset($request->chat_join_request) => $request->chat_join_request->chat,
+            isset($request->chat_boost) => $request->chat_boost->chat,
+            isset($request->removed_chat_boost) => $request->removed_chat_boost->chat,
+            isset($request->poll_answer) => $request->poll_answer->voter_chat,
+            isset($request->stopped_message_generation) => $request->stopped_message_generation->chat,
+            isset($request->widget_query->chat) => $request->widget_query->chat,
+            default => Chat::missing()
         };
     }
 }
 
 if (!function_exists('user')) {
+    /**
+     * Get the user who caused the current update.
+     *
+     * @return object|null
+     */
     function user(): object|null
     {
         /**
@@ -40,50 +69,90 @@ if (!function_exists('user')) {
          */
         $request = app('request');
         return match (true) {
-            $request->message != null => $request->message->from,
-            $request->edited_message != null => $request->edited_message->from,
-            $request->channel_post != null => $request->channel_post->from,
-            $request->edited_channel_post != null => $request->edited_channel_post->from,
-            $request->business_connection != null => $request->business_connection->user,
-            $request->business_message != null => $request->business_message->from,
-            $request->edited_business_message != null => $request->edited_business_message->from,
-            $request->guest_message != null => $request->guest_message->from,
-            $request->message_reaction != null => $request->message_reaction->user,
-            $request->inline_query != null => $request->inline_query->from,
-            $request->chosen_inline_result != null => $request->chosen_inline_result->from,
-            $request->callback_query != null => $request->callback_query->from,
-            $request->shipping_query != null => $request->shipping_query->from,
-            $request->pre_checkout_query != null => $request->pre_checkout_query->from,
-            $request->poll_answer != null => $request->poll_answer->user,
-            $request->my_chat_member != null => $request->my_chat_member->from,
-            $request->chat_member != null => $request->chat_member->from,
-            $request->chat_join_request != null => $request->chat_join_request->from,
-            $request->purchased_paid_media != null => $request->purchased_paid_media->from,
-            $request->chat_boost != null => $request->chat_boost->boost->source->user,
-            $request->removed_chat_boost != null => $request->removed_chat_boost->source->user,
-            $request->subscription != null => $request->subscription->user,
+            isset($request->message) => $request->message->from,
+            isset($request->edited_message) => $request->edited_message->from,
+            isset($request->channel_post) => $request->channel_post->from,
+            isset($request->edited_channel_post) => $request->edited_channel_post->from,
+            isset($request->business_connection) => $request->business_connection->user,
+            isset($request->business_message) => $request->business_message->from,
+            isset($request->edited_business_message) => $request->edited_business_message->from,
+            isset($request->guest_message) => $request->guest_message->from,
+            isset($request->message_reaction) => $request->message_reaction->user,
+            isset($request->inline_query) => $request->inline_query->from,
+            isset($request->chosen_inline_result) => $request->chosen_inline_result->from,
+            isset($request->callback_query) => $request->callback_query->from,
+            isset($request->shipping_query) => $request->shipping_query->from,
+            isset($request->pre_checkout_query) => $request->pre_checkout_query->from,
+            isset($request->purchased_paid_media) => $request->purchased_paid_media->from,
+            isset($request->poll_answer) => $request->poll_answer->user,
+            isset($request->my_chat_member) => $request->my_chat_member->from,
+            isset($request->chat_member) => $request->chat_member->from,
+            isset($request->chat_join_request) => $request->chat_join_request->from,
+            isset($request->chat_boost) => $request->chat_boost->boost->source->user,
+            isset($request->removed_chat_boost) => $request->removed_chat_boost->source->user,
+            isset($request->subscription) => $request->subscription->user,
+            isset($request->managed_bot) => $request->managed_bot->user,
+            isset($request->widget_query) => $request->widget_query->from,
+            isset($request->shared_widget_query) => $request->shared_widget_query->from,
+            default => User::missing()
+        };
+    }
+}
+
+if (!function_exists('sender')) {
+    /**
+     * @return object|null
+     */
+    function sender(): object|null
+    {
+        /**
+         * @var Request $request ;
+         */
+        $request = app('request');
+        $message = match (true) {
+            isset($request->message) => $request->message,
+            isset($request->edited_message) => $request->edited_message,
+            isset($request->channel_post) => $request->channel_post,
+            isset($request->edited_channel_post) => $request->edited_channel_post,
+            isset($request->business_message) => $request->business_message,
+            isset($request->edited_business_message) => $request->edited_business_message,
+            isset($request->guest_message) => $request->guest_message,
             default => null
+        };
+
+        return match (true) {
+            $message !== null => isset($message->sender_chat) ? $message->sender_chat : $message->from,
+            isset($request->message_reaction) => isset($request->message_reaction->user) ? $request->message_reaction->user : $request->message_reaction->actor_chat,
+            isset($request->poll_answer) => isset($request->poll_answer->user) ? $request->poll_answer->user : $request->poll_answer->voter_chat,
+            default => user()
         };
     }
 }
 
 if (!function_exists('text')) {
+    /**
+     * Get the text of the current message, or its caption for media messages.
+     *
+     * @return string|null
+     */
     function text(): string|null
     {
         /**
          * @var Request $request ;
          */
         $request = app('request');
-        return match (true) {
-            $request->message != null && isset($request->message->text) => $request->message->text,
-            $request->edited_message != null => $request->edited_message->text,
-            $request->channel_post != null => $request->channel_post->caption,
-            $request->edited_channel_post != null => $request->edited_channel_post->caption,
-            $request->business_message != null => $request->business_message->text,
-            $request->edited_business_message != null => $request->edited_business_message->text,
-            $request->guest_message != null => $request->guest_message->text,
+        $message = match (true) {
+            isset($request->message) => $request->message,
+            isset($request->edited_message) => $request->edited_message,
+            isset($request->channel_post) => $request->channel_post,
+            isset($request->edited_channel_post) => $request->edited_channel_post,
+            isset($request->business_message) => $request->business_message,
+            isset($request->edited_business_message) => $request->edited_business_message,
+            isset($request->guest_message) => $request->guest_message,
             default => null
         };
+
+        return $message->text ?? $message->caption ?? null;
     }
 }
 
@@ -99,6 +168,14 @@ if (!function_exists('update_id')) {
 }
 
 if (!function_exists('message')) {
+    /**
+     * Get the message of the current update.
+     *
+     * For a callback query this is the message its button is attached to, which
+     * is absent for inline-mode messages.
+     *
+     * @return object|null
+     */
     function message(): object|null
     {
         /**
@@ -106,15 +183,15 @@ if (!function_exists('message')) {
          */
         $request = app('request');
         return match (true) {
-            $request->message != null => $request->message,
-            $request->edited_message != null => $request->edited_message,
-            $request->channel_post != null => $request->channel_post,
-            $request->edited_channel_post != null => $request->edited_channel_post,
-            $request->business_message != null => $request->business_message,
-            $request->edited_business_message != null => $request->edited_business_message,
-            $request->guest_message != null => $request->guest_message,
-            $request->callback_query != null => $request->callback_query->message,
-            default => null
+            isset($request->message) => $request->message,
+            isset($request->edited_message) => $request->edited_message,
+            isset($request->channel_post) => $request->channel_post,
+            isset($request->edited_channel_post) => $request->edited_channel_post,
+            isset($request->business_message) => $request->business_message,
+            isset($request->edited_business_message) => $request->edited_business_message,
+            isset($request->guest_message) => $request->guest_message,
+            isset($request->callback_query) => $request->callback_query->message,
+            default => Message::missing()
         };
     }
 }
@@ -127,12 +204,13 @@ if (!function_exists('edited_message')) {
          */
         $request = app('request');
         return match (true) {
-            $request->edited_message != null => $request->edited_message,
-            $request->edited_channel_post != null => $request->edited_channel_post,
-            $request->edited_business_message != null => $request->edited_business_message,
-            $request->callback_query != null => $request->callback_query->message,
-            default => null
-        };    }
+            isset($request->edited_message) => $request->edited_message,
+            isset($request->edited_channel_post) => $request->edited_channel_post,
+            isset($request->edited_business_message) => $request->edited_business_message,
+            isset($request->callback_query) => $request->callback_query->message,
+            default => Message::missing()
+        };
+    }
 }
 
 if (!function_exists('business_connection')) {
@@ -377,6 +455,94 @@ if (!function_exists('subscription')) {
     }
 }
 
+if (!function_exists('stopped_message_generation')) {
+    function stopped_message_generation(): object|null
+    {
+        /**
+         * @var Request $request ;
+         */
+        $request = app('request');
+        return $request->stopped_message_generation;
+    }
+}
+
+if (!function_exists('inviter')) {
+    /**
+     * Get the bot owner who invited the user to the private chat with the bot,
+     * when the current update is the write_access_allowed message of an invite.
+     *
+     * @return object|null
+     */
+    function inviter(): object|null
+    {
+        return message()->write_access_allowed->inviter ?? null;
+    }
+}
+
+if (!function_exists('bot_info')) {
+    /**
+     * Get the information and settings of the bot (getMe), cached for each
+     * bot connection. Pass true to fetch it again, e.g. after setMySettings.
+     *
+     * @param  bool  $fresh
+     * @return object|null
+     */
+    function bot_info(bool $fresh = false): object|null
+    {
+        static $cache = [];
+
+        $key = bot_connection() ?? '';
+
+        if ($fresh || ! isset($cache[$key])) {
+            /**
+             * @var Request $request ;
+             */
+            $request = app('request');
+            $response = $request->getMe();
+
+            if (! $response->isOk() || ! is_object($result = $response->result())) {
+                return $cache[$key] ?? null;
+            }
+
+            $cache[$key] = $result;
+        }
+
+        return $cache[$key];
+    }
+}
+
+if (!function_exists('widget_query')) {
+    /**
+     * Get the query sent by a widget in a message sent by the bot or via the bot.
+     *
+     * @return object|null
+     */
+    function widget_query(): object|null
+    {
+        /**
+         * @var Request $request ;
+         */
+        $request = app('request');
+        return $request->widget_query;
+    }
+}
+
+if (!function_exists('shared_widget_query')) {
+    /**
+     * Get the query sent by a shared widget from a forwarded message.
+     *
+     * @return object|null
+     */
+    function shared_widget_query(): object|null
+    {
+        /**
+         * @var Request $request ;
+         */
+        $request = app('request');
+        return $request->shared_widget_query;
+    }
+}
+
 if (!function_exists('reaction')) {
     /**
      * Get the new reactions of a message_reaction update.
@@ -434,7 +600,7 @@ if (!function_exists('inline_code')) {
         return match (strtolower($parse_mode)){
             'markdown', 'markdownv2' => "```{$lang}
 {$code}```",
-            'html' => "<pre><code class=\"lanquage-{$lang}\">{$code}</code></pre>",
+            'html' => "<pre><code class=\"language-{$lang}\">{$code}</code></pre>",
             default => false
         };
     }
@@ -452,10 +618,10 @@ if (!function_exists('spoiler')) {
 }
 
 if (!function_exists('underline')) {
-    function underline($text, $parse_mode = 'markdownv2'): string
+    function underline($text, $parse_mode = 'markdownv2'): false|string
     {
         return match (strtolower($parse_mode)){
-            'markdown', 'markdownv2' => "__{$text}_",
+            'markdown', 'markdownv2' => "__{$text}__",
             'html' => "<u>{$text}</u>",
             default => false
         };
@@ -510,8 +676,8 @@ if (!function_exists('tg_time')) {
     function tg_time($text, $time, $format = '', $parse_mode = 'markdownv2'): false|string
     {
         return match (strtolower($parse_mode)){
-            'markdown', 'markdownv2' => "![{$text}](tg://time?unix={$time}&format={$format})",
-            'html' => "<tg-time unix=\"{$time}\" format=\"{$format}\">{$text}</tg-time>",
+            'markdown', 'markdownv2' => "![{$text}](tg://time?unix={$time}".($format !== '' ? "&format={$format}" : '').")",
+            'html' => "<tg-time unix=\"{$time}\"".($format !== '' ? " format=\"{$format}\"" : '').">{$text}</tg-time>",
             default => false
         };
     }
@@ -521,7 +687,8 @@ if (!function_exists('blockquote')) {
     function blockquote($text, $expandable = false, $parse_mode = 'markdownv2'): false|string
     {
         return match (strtolower($parse_mode)){
-            'markdown', 'markdownv2' => ($expandable ? '**>' : '>') . implode("\n>", explode(PHP_EOL, trim($text, PHP_EOL))) . "||",
+            // Only an expandable quote ends with "||"; on a plain quote it would open a spoiler.
+            'markdown', 'markdownv2' => ($expandable ? '**>' : '>') . implode("\n>", explode(PHP_EOL, trim($text, PHP_EOL))) . ($expandable ? '||' : ''),
             'html' => ($expandable ? '<blockquote expandable>' : '<blockquote>') . "{$text}</blockquote>",
             default => false
         };
@@ -542,12 +709,13 @@ if (!function_exists('mention_user_by_id')) {
 if (!function_exists('mention_reply_user')) {
     function mention_reply_user($parse_mode = 'markdownv2'): false|string
     {
-        $message = message();
-        return match(strtolower($parse_mode)) {
-            'markdown', 'markdownv2' => "[{$message->reply_to_message->from->first_name}](tg://user?id={$message->reply_to_message->from->id})",
-            'html' => "<a href=\"tg://user?id={$message->reply_to_message->from->id}\">{$message->reply_to_message->from->first_name}</a>",
-            default =>  false
-        };
+        $reply = message()?->reply_to_message ?? null;
+
+        if ($reply === null || isset($reply->sender_chat) || ! isset($reply->from)) {
+            return false;
+        }
+
+        return mention_user_by_id($reply->from->id, $reply->from->first_name, $parse_mode);
     }
 }
 
@@ -555,11 +723,12 @@ if (!function_exists('mention_sender_user')) {
     function mention_sender_user($parse_mode = 'markdownv2'): false|string
     {
         $message = message();
-        return match(strtolower($parse_mode)) {
-            'markdown', 'markdownv2' => "[{$message->from->first_name}](tg://user?id={$message->from->id})",
-            'html' => "<a href=\"tg://user?id={$message->from->id}\">{$message->from->first_name}</a>",
-            default =>  false
-        };
+
+        if (blank($message) || isset($message->sender_chat) || ! isset($message->from)) {
+            return false;
+        }
+
+        return mention_user_by_id($message->from->id, $message->from->first_name, $parse_mode);
     }
 }
 
@@ -567,8 +736,16 @@ if (!function_exists('self_delete')) {
     function self_delete($methods = ['*']): void
     {
         $request = app('request');
-        if ($methods === ['*'] || in_array($request->method(), \LaraGram\Support\Arr::wrap($methods))) {
-            $request->mode(LaraGram\Laraquest\Mode::NO_RESPONSE_CURL)->deleteMessage(chat()->id, message()->message_id);
+
+        if ($methods !== ['*'] && ! in_array($request->method(), \LaraGram\Support\Arr::wrap($methods))) {
+            return;
+        }
+
+        $chatId = chat()->id ?? null;
+        $messageId = message()->message_id ?? null;
+
+        if ($chatId !== null && $messageId !== null) {
+            $request->mode(LaraGram\Laraquest\Mode::NO_RESPONSE_CURL)->deleteMessage($chatId, $messageId);
         }
     }
 }
